@@ -1,0 +1,108 @@
+version: '3.8'
+
+services:
+  # Frontend
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: "http://localhost:8000/api/v1"
+    depends_on:
+      - backend
+    networks:
+      - tokensight-network
+
+  # Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: ../docker/Dockerfile.backend
+    ports:
+      - "8000:8000"
+    environment:
+      DATABASE_URL: "postgresql://tokensight:tokensight_password@postgres:5432/tokensight"
+      REDIS_URL: "redis://redis:6379/0"
+      CELERY_BROKER_URL: "redis://redis:6379/1"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/2"
+      PGVECTOR_CONNECTION: "postgresql://tokensight:tokensight_password@postgres:5432/tokensight"
+      ENV: "development"
+      DEBUG: "true"
+    depends_on:
+      - postgres
+      - redis
+      - minio
+    volumes:
+      - ./backend:/app/backend
+    networks:
+      - tokensight-network
+    command: "python main.py"
+
+  # PostgreSQL Database
+  postgres:
+    image: pgvector/pgvector:pg15-latest
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: "tokensight"
+      POSTGRES_USER: "tokensight"
+      POSTGRES_PASSWORD: "tokensight_password"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - tokensight-network
+
+  # Redis Cache & Task Queue
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - tokensight-network
+
+  # MinIO (S3-compatible object storage)
+  minio:
+    image: minio/minio:latest
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: "minioadmin"
+      MINIO_ROOT_PASSWORD: "minioadmin"
+    volumes:
+      - minio_data:/data
+    networks:
+      - tokensight-network
+    command: "minio server /data --console-address ':9001'"
+
+  # Celery Worker
+  celery:
+    build:
+      context: ./backend
+      dockerfile: ../docker/Dockerfile.backend
+    environment:
+      DATABASE_URL: "postgresql://tokensight:tokensight_password@postgres:5432/tokensight"
+      CELERY_BROKER_URL: "redis://redis:6379/1"
+      CELERY_RESULT_BACKEND: "redis://redis:6379/2"
+      REDIS_URL: "redis://redis:6379/0"
+    depends_on:
+      - postgres
+      - redis
+    volumes:
+      - ./backend:/app/backend
+    networks:
+      - tokensight-network
+    command: "celery -A workflows.tasks worker --loglevel=info"
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+
+networks:
+  tokensight-network:
+    driver: bridge
