@@ -1,232 +1,181 @@
-# TokenSight AI - An Agentic AI SaaS Platform
+# TokenSight AI
 
-An end-to-end AI-native SaaS platform that autonomously researches, analyzes, remembers, and generates actionable insights for users.
+**Agentic AI SaaS Platform for Autonomous Research, Analysis & Insights — with real-time token burn tracking and cost savings visibility.**
 
-## Project Overview
+---
 
-TokenSight AI demonstrates modern AI engineering concepts including:
-- **Agentic AI** - Multiple specialized agents working together
-- **Advanced RAG** - Hybrid search, multi-query retrieval, reranking
-- **Autonomous Agents** - Task decomposition, workflow automation
-- **LangGraph Orchestration** - Graph-based agent coordination
-- **Model Context Protocol** - Standardized AI-tool integration
-- **AI-native Product Development** - Building AI-first applications
+## What TokenSight does
+
+TokenSight runs a 7-agent pipeline (Planner → Research → RAG → Analysis → Memory → Report) on any research query and **shows you exactly how many tokens each step burned, what it cost, how much you saved vs. an expensive baseline, and which models to switch to for even more savings**.
+
+---
+
+## Core Feature: Token Analytics
+
+Every LLM call is automatically tracked by the `TokenTracker` engine. After any analysis run, you get:
+
+| Metric | Example |
+|--------|---------|
+| Tokens burned | 9,570 tokens |
+| Actual cost | $0.029 |
+| GPT-4 Turbo baseline | $0.138 |
+| **You saved** | **$0.108 (78.4%)** |
+| Model recommendations | Switch AnalysisAgent to Gemini Flash → save 96% |
+
+---
 
 ## Architecture
 
-### Technology Stack
-- **Frontend**: Next.js + Tailwind CSS + ShadCN UI
-- **Backend**: FastAPI + LangGraph + LangChain
-- **Database**: PostgreSQL + pgvector
-- **Cache**: Redis
-- **Storage**: MinIO (S3-compatible)
-- **Task Queue**: Celery
-- **Containerization**: Docker + Docker Compose
+```
+Frontend (Next.js 14)
+  └── /app/page.jsx
+       ├── TokenDashboard     — hourly burn charts, cost/savings overview, model pie
+       ├── AnalysisPanel      — run queries, see per-run token breakdown live
+       ├── ModelComparison    — compare all 14 models by cost for any token count
+       └── RecommendationsPanel — personalized model swap suggestions
 
-### System Components
+Backend (FastAPI)
+  └── main.py
+       ├── /api/v1/analyze         — trigger analysis (sync + async)
+       ├── /api/v1/token-analytics — all token tracking endpoints
+       └── (+ workflow, reports, tasks, documents, notifications, history)
+
+Token Tracking Layer
+  ├── token_tracker/tracker.py         — TokenTracker singleton, records every LLM call
+  ├── token_tracker/models_registry.py — 14 models with pricing + task recommendations
+  ├── token_tracker/llm_client.py      — OpenAI wrapper that auto-instruments all calls
+  └── token_tracker/cost_calculator.py — compare, project, budget-check utilities
+
+Agent Pipeline (LangGraphOrchestrator)
+  ├── PlannerAgent    — gpt-4o-mini — task decomposition
+  ├── ResearchAgent   — gpt-4o-mini — information gathering
+  ├── AnalysisAgent   — gpt-4o      — SWOT, trends, risks, sentiment
+  ├── MemoryAgent     — gpt-4o-mini — context storage with LLM summarization
+  └── ReportAgent     — gpt-4o      — professional report generation
+
+Tracked Models (14 total)
+  Budget:    Llama 3.1 8B, GPT-3.5 Turbo
+  Efficient: Gemini 1.5 Flash, Gemini 2.0 Flash, GPT-4o Mini, Llama 3.3 70B, Claude 3.5 Haiku
+  Flagship:  GPT-4o, Claude 3.5 Sonnet, Gemini 1.5 Pro
+  Premium:   GPT-4 Turbo, Claude 3 Opus
+  Reasoning: o1, o3-mini
+```
+
+---
+
+## Token Analytics API
 
 ```
-Frontend (Next.js)
-       ↓
-FastAPI Backend
-       ↓
-LangGraph Orchestrator
-       ↓
-┌─────────────────────────────────┐
-│  Planner → Research → RAG       │
-│  Analysis → Memory → Report     │
-│  Automation → Notifications     │
-└─────────────────────────────────┘
-       ↓
-MCP Layer (Gmail, GitHub, Slack, Google Drive)
-       ↓
-┌─────────────────────────────────┐
-│  PostgreSQL | Redis | MinIO    │
-└─────────────────────────────────┘
+GET  /api/v1/token-analytics/overview              — global burn stats
+GET  /api/v1/token-analytics/session/{session_id}  — per-run breakdown
+GET  /api/v1/token-analytics/recommendations       — model swap suggestions + projected savings
+GET  /api/v1/token-analytics/models                — all models with pricing
+POST /api/v1/token-analytics/compare-models        — cost comparison for given token counts
+POST /api/v1/token-analytics/project-cost          — monthly/yearly projection
+POST /api/v1/token-analytics/budget-check          — max calls within a dollar budget
+GET  /api/v1/token-analytics/savings-summary       — dashboard headline numbers
 ```
+
+---
 
 ## Quick Start
 
-### Prerequisites
-- Docker & Docker Compose
-- Node.js 18+
-- Python 3.11+
+### 1. Backend
 
-### Local Development
-
-1. **Clone and setup**:
-```bash
-cd TokenSight
-cp .env.example .env
-```
-
-2. **Start with Docker Compose**:
-```bash
-docker-compose up -d
-```
-
-3. **Access the application**:
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:8000
-- API Docs: http://localhost:8000/docs
-- MinIO Console: http://localhost:9001 (user: minioadmin, password: minioadmin)
-
-### Local Development (Without Docker)
-
-**Backend**:
 ```bash
 cd backend
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
 pip install -r requirements.txt
+
+# Copy and configure .env
+cp ../.env.example ../.env
+# Add your OPENAI_API_KEY to .env (works in mock mode without it)
+
 python main.py
+# → http://localhost:8000
+# → http://localhost:8000/docs   (Swagger UI)
 ```
 
-**Frontend**:
+### 2. Frontend
+
 ```bash
 cd frontend
 npm install
 npm run dev
+# → http://localhost:3000
 ```
+
+### 3. Verify token tracking works (no API key needed)
+
+```bash
+cd backend
+python verify.py
+```
+
+---
+
+## Mock Mode
+
+If `OPENAI_API_KEY` is not set, TokenSight runs in **mock mode** — all agents return realistic simulated responses with token counts estimated from prompt length. The TokenTracker still records everything, computes real costs, and shows real savings. You can explore the full token analytics UI without spending any money.
+
+---
+
+## Model Strategy (default)
+
+| Agent | Model | Why |
+|-------|-------|-----|
+| PlannerAgent | gpt-4o-mini | Simple structured output — no need for expensive model |
+| ResearchAgent | gpt-4o-mini | Synthesis from docs — fast and cheap |
+| AnalysisAgent | gpt-4o | Quality matters here — SWOT/risks need reasoning |
+| MemoryAgent | gpt-4o-mini | Summarization only |
+| ReportAgent | gpt-4o | Quality report writing |
+
+This default setup saves ~78% vs running everything on GPT-4 Turbo.
+
+---
 
 ## Project Structure
 
 ```
-tokensight/
-├── frontend/                 # Next.js frontend application
-│   ├── components/          # React components
-│   ├── lib/                 # Utilities (API client, store)
-│   ├── styles/              # CSS files
-│   └── package.json
-├── backend/                 # FastAPI backend
-│   ├── agents/              # AI agents
-│   │   ├── planner/         # Task decomposition
-│   │   ├── research/        # Information gathering
-│   │   ├── analysis/        # Insight generation
-│   │   ├── memory/          # Context storage
-│   │   └── report/          # Report generation
-│   ├── rag/                 # Advanced RAG system
-│   │   ├── ingestion/       # Data pipeline
-│   │   ├── retrieval/       # Hybrid search
-│   │   └── reranking/       # Relevance ranking
-│   ├── mcp/                 # Model Context Protocol servers
-│   │   ├── servers/         # Gmail, GitHub, Slack, Google Drive
-│   │   └── router.py        # MCP request router
-│   ├── api/                 # REST API routes
-│   │   └── routes/          # Individual route modules
-│   ├── models/              # Database models & schemas
-│   ├── workflows/           # LangGraph orchestration
-│   └── config.py            # Configuration management
-├── docker/                  # Docker related files
-│   ├── Dockerfile.backend
-│   └── Dockerfile.frontend
-├── docker-compose.yml       # Docker Compose configuration
-├── .env                     # Environment variables
-└── README.md               # This file
+.
+├── backend/
+│   ├── main.py
+│   ├── config.py
+│   ├── requirements.txt
+│   ├── verify.py                     ← smoke test
+│   ├── token_tracker/
+│   │   ├── tracker.py                ← core tracking engine
+│   │   ├── models_registry.py        ← 14 models, pricing, task recommendations
+│   │   ├── llm_client.py             ← instrumented OpenAI wrapper
+│   │   └── cost_calculator.py        ← comparison & projection utilities
+│   ├── agents/
+│   │   ├── base.py                   ← BaseAgent with self.llm() helper
+│   │   ├── planner/agent.py
+│   │   ├── research/agent.py
+│   │   ├── analysis/agent.py
+│   │   ├── memory/agent.py
+│   │   └── report/agent.py
+│   ├── api/routes/
+│   │   ├── analyze.py
+│   │   ├── token_analytics.py        ← all token tracking endpoints
+│   │   └── (workflow, documents, reports, tasks, notifications, history)
+│   ├── workflows/orchestrator.py
+│   ├── rag/ (ingestion, retrieval, reranking)
+│   └── models/ (database.py, schemas.py)
+│
+└── frontend/
+    ├── app/
+    │   ├── layout.jsx
+    │   └── page.jsx                  ← main app with tab navigation
+    ├── components/
+    │   ├── layout/Sidebar.jsx
+    │   ├── token/
+    │   │   ├── TokenDashboard.jsx    ← main analytics dashboard
+    │   │   ├── TokenResultCard.jsx   ← per-run token summary
+    │   │   ├── ModelComparison.jsx   ← model cost comparison table
+    │   │   └── RecommendationsPanel.jsx ← savings recommendations
+    │   └── analysis/
+    │       └── AnalysisPanel.jsx     ← query input + results
+    └── lib/
+        ├── api.js                    ← all API calls
+        └── store.js                  ← Zustand state
 ```
-
-## API Endpoints
-
-### Analysis
-- `POST /api/v1/analyze` - Start analysis task
-- `GET /api/v1/tasks` - List tasks
-- `GET /api/v1/tasks/{task_id}` - Get task details
-
-### Workflows
-- `POST /api/v1/workflow/create` - Create workflow
-- `GET /api/v1/workflows` - List workflows
-
-### Documents
-- `POST /api/v1/documents/upload` - Upload document
-- `GET /api/v1/documents` - List documents
-
-### Reports
-- `GET /api/v1/reports` - List reports
-- `GET /api/v1/reports/{report_id}` - Get report
-
-### Notifications
-- `GET /api/v1/notifications` - List notifications
-- `POST /api/v1/notifications` - Send notification
-
-### History
-- `GET /api/v1/history` - Get user history
-
-## Agent System
-
-### Planner Agent
-Decomposes complex queries into executable tasks.
-
-### Research Agent
-Gathers information from multiple sources through MCP.
-
-### Analysis Agent
-Performs SWOT, trend, risk, and sentiment analysis.
-
-### Memory Agent
-Stores and retrieves user context and preferences.
-
-### Report Agent
-Generates professional reports in multiple formats.
-
-## Advanced RAG System
-
-- **Hybrid Search**: Combines semantic vector search with keyword search
-- **Multi-Query Retrieval**: Generates multiple search queries automatically
-- **Context Reranking**: Ranks documents by relevance
-- **Context Compression**: Removes unnecessary information
-
-## Workflow Automation
-
-Users can create recurring tasks:
-- Scheduled searches and analysis
-- Event-triggered workflows
-- Automated monitoring
-- Notification delivery
-
-## Development Roadmap
-
-- [ ] Connect to real LLMs (OpenAI, Claude)
-- [ ] Implement full MCP server integrations
-- [ ] Add vector database functionality
-- [ ] Create comprehensive test suite
-- [ ] Build frontend dashboard
-- [ ] Implement authentication & authorization
-- [ ] Add file upload & processing
-- [ ] Create workflow builder UI
-- [ ] Implement memory persistence
-- [ ] Add analytics & monitoring
-
-## Environment Variables
-
-See `.env.example` for all configuration options.
-
-**Key variables**:
-- `OPENAI_API_KEY` - OpenAI API key
-- `DATABASE_URL` - PostgreSQL connection string
-- `REDIS_URL` - Redis connection string
-- `STORAGE_TYPE` - File storage backend (minio or s3)
-
-## Testing
-
-```bash
-cd backend
-pytest
-```
-
-## Contributing
-
-1. Create a feature branch
-2. Make your changes
-3. Submit a pull request
-
-## License
-
-MIT License - see LICENSE file for details
-
-## Support
-
-For questions or issues, please open a GitHub issue or contact the maintainers.
-
----
-
-**Built with modern AI engineering principles for autonomous intelligence.**

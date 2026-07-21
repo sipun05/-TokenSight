@@ -30,7 +30,7 @@ class Settings(BaseSettings):
     
     # OpenAI settings
     OPENAI_API_KEY: str = ""
-    OPENAI_MODEL: str = "gpt-4"
+    OPENAI_MODEL: str = "gpt-4o-mini"   # default — cheap & fast
     OPENAI_EMBEDDING_MODEL: str = "text-embedding-3-small"
     
     # Vector DB settings

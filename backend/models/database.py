@@ -2,7 +2,7 @@
 Database models for TokenSight AI
 """
 
-from sqlalchemy import Column, String, Text, DateTime, Integer, JSON, Boolean, ForeignKey
+from sqlalchemy import Column, String, Text, DateTime, Integer, Float, JSON, Boolean, ForeignKey
 from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import relationship
 from datetime import datetime
@@ -137,4 +137,48 @@ class Notification(Base):
     channel = Column(String)  # email, slack, telegram, discord
     content = Column(Text)
     read = Column(Boolean, default=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class TokenUsageLog(Base):
+    """Persisted token usage log — mirrors in-memory TokenUsageRecord."""
+    __tablename__ = "token_usage_logs"
+
+    id = Column(String, primary_key=True)
+    session_id = Column(String, index=True)
+    agent_name = Column(String)
+    task_type = Column(String)
+    model_used = Column(String)
+    model_display_name = Column(String)
+    provider = Column(String)
+    input_tokens = Column(Integer, default=0)
+    output_tokens = Column(Integer, default=0)
+    total_tokens = Column(Integer, default=0)
+    duration_ms = Column(Float, default=0.0)
+    cached = Column(Boolean, default=False)
+    actual_cost_usd = Column(Float, default=0.0)
+    baseline_cost_usd = Column(Float, default=0.0)
+    saved_usd = Column(Float, default=0.0)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class TokenSessionSummary(Base):
+    """Aggregated per-session token summary for quick dashboard queries."""
+    __tablename__ = "token_session_summaries"
+
+    id = Column(String, primary_key=True)
+    session_id = Column(String, unique=True, index=True)
+    query = Column(Text)
+    total_input_tokens = Column(Integer, default=0)
+    total_output_tokens = Column(Integer, default=0)
+    total_tokens = Column(Integer, default=0)
+    total_cost_usd = Column(Float, default=0.0)
+    baseline_cost_usd = Column(Float, default=0.0)
+    total_saved_usd = Column(Float, default=0.0)
+    savings_percentage = Column(Float, default=0.0)
+    call_count = Column(Integer, default=0)
+    agents_used = Column(JSON)     # list of agent names
+    models_used = Column(JSON)     # list of model ids
+    agent_breakdown = Column(JSON)
+    model_breakdown = Column(JSON)
     created_at = Column(DateTime, default=datetime.utcnow)
